@@ -12,6 +12,7 @@ const suggestions = [
   "Visa",
   "Travel insurance",
   "Vaccination record",
+  "Other",
 ];
 
 const button =
