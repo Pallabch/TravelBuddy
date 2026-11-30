@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { DocumentForm, TicketCard, TicketForm } from "./trip-sections";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { DocumentForm, TicketCard } from "./trip-sections";
+import { PlusButton } from "@/components/plus-button";
 import { TripExpenses, type Ledger } from "./expenses";
 import { TripItinerary, type Stop } from "./itinerary";
 import { InvitePeople } from "./invite-people";
@@ -17,7 +18,6 @@ import { PendingLink } from "@/components/pending-link";
 
 const sections = [
   { id: "itinerary", label: "Itinerary" },
-  { id: "tickets", label: "Tickets" },
   { id: "documents", label: "Documents" },
   { id: "expenses", label: "Expenses" },
   { id: "photos", label: "Photos" },
@@ -28,7 +28,7 @@ const sections = [
 type SectionId = (typeof sections)[number]["id"];
 
 type Person = { userId: string; name: string; homeCity: string; role: string };
-type Ticket = { id: string; name: string };
+type Ticket = { id: string; name: string; description: string };
 type DocumentItem = {
   id: string;
   name: string;
@@ -87,6 +87,7 @@ export function TripView({
 }) {
   const solo = people.length < 2;
   const [section, setSection] = useState<SectionId>("itinerary");
+  const [documentFilter, setDocumentFilter] = useState("all");
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [, startSection] = useTransition();
 
@@ -171,22 +172,30 @@ export function TripView({
             aria-label="Trip sections"
             className="flex flex-wrap gap-1"
           >
-            {sections.map((item) => (
+            {sections.map((item) => {
+              const current = section === item.id;
+              return (
               <button
                 key={item.id}
                 type="button"
-                aria-current={section === item.id ? "true" : undefined}
+                aria-current={current ? "true" : undefined}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => startSection(() => setSection(item.id))}
+                onClick={() =>
+                  startSection(() => {
+                    if (item.id === "documents") setDocumentFilter("all");
+                    setSection(item.id);
+                  })
+                }
                 className={
-                  section === item.id
+                  current
                     ? "min-h-11 rounded-full bg-stone-900 px-3.5 py-2 text-sm font-medium text-white transition-colors dark:bg-stone-100 dark:text-stone-900"
                     : "min-h-11 rounded-full px-3.5 py-2 text-sm font-medium text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-stone-900 dark:hover:text-stone-100"
                 }
               >
                 {item.label}
               </button>
-            ))}
+              );
+            })}
           </nav>
 
           <section className="mt-5 min-h-[28rem] [overflow-anchor:none]">
@@ -215,30 +224,16 @@ export function TripView({
                 />
               ) : null}
 
-              {section === "tickets" ? (
-                <>
-                  {tickets.length === 0 ? (
-                    <p className="text-sm text-stone-500">No tickets yet.</p>
-                  ) : (
-                    <ul className="grid gap-3 sm:grid-cols-2">
-                      {tickets.map((ticket, index) => (
-                        <li key={ticket.id}>
-                          <TicketCard tripId={tripId} ticket={ticket} index={index} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <TicketForm tripId={tripId} />
-                </>
-              ) : null}
-
               {section === "documents" ? (
                 <TripDocuments
                   tripId={tripId}
                   currentUserId={currentUserId}
                   documents={documents}
                   personalDocuments={personalDocuments}
+                  tickets={tickets}
                   solo={solo}
+                  filter={documentFilter}
+                  onFilter={setDocumentFilter}
                 />
               ) : null}
 
@@ -279,75 +274,132 @@ function initial(name: string) {
   return name.trim().charAt(0).toUpperCase() || "?";
 }
 
+function isTicketCategory(category: string) {
+  return /ticket/i.test(category);
+}
+
 function TripDocuments({
   tripId,
   currentUserId,
   documents,
   personalDocuments,
+  tickets,
   solo,
+  filter,
+  onFilter,
 }: {
   tripId: string;
   currentUserId: string;
   documents: DocumentItem[];
   personalDocuments: PersonalDocumentItem[];
+  tickets: Ticket[];
   solo: boolean;
+  filter: string;
+  onFilter: (filter: string) => void;
 }) {
   const [scope, setScope] = useState<"personal" | "group">("group");
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [formKey, setFormKey] = useState(0);
   const groups = new Map<string, DocumentItem[]>();
   for (const document of documents) {
     groups.set(document.category, [...(groups.get(document.category) ?? []), document]);
   }
   const categories = [...groups.keys()].sort((a, b) => a.localeCompare(b));
-  const tabs = [
-    { id: "personal" as const, label: "Personal" },
-    { id: "group" as const, label: solo ? "This trip" : "Group" },
-  ];
+  const filters = ["all", "tickets", ...categories];
+  const showTickets = scope === "group" && (filter === "all" || filter === "tickets");
+  const visibleCategories =
+    filter === "all" ? categories : filter === "tickets" ? categories.filter(isTicketCategory) : categories.filter((category) => category === filter);
+
+  useEffect(() => {
+    if (filter === "tickets") setScope("group");
+  }, [filter]);
+
+  function openAdd() {
+    setFormKey((key) => key + 1);
+    dialogRef.current?.showModal();
+  }
+
+  const addLabel = scope === "personal" ? "Add document" : filter === "tickets" ? "Add ticket" : "Add document";
 
   return (
-    <div>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h3 className="font-serif text-2xl font-semibold tracking-tight">Documents</h3>
-          <p className="mt-1 text-[0.95rem] text-stone-600 dark:text-stone-400">
-            {solo
-              ? "Personal papers stay with you. Files for this trip stay with the trip."
-              : "Personal is only yours. Group is shared with everyone on the trip."}
-          </p>
-        </div>
-        <div
-          role="tablist"
-          aria-label="Document type"
-          className="flex w-full rounded-full border border-stone-300 bg-stone-100 p-1 sm:w-auto dark:border-stone-700 dark:bg-stone-900"
-        >
-          {tabs.map((tab) => (
+    <div className="rounded-2xl border border-stone-200 px-5 py-6 sm:px-8 dark:border-stone-800">
+      <div className="flex items-center justify-between gap-4">
+        <h3 className="min-w-0 font-serif text-2xl font-semibold tracking-tight whitespace-nowrap sm:text-3xl">
+          Documents
+        </h3>
+        <PlusButton label={addLabel} onClick={openAdd} />
+      </div>
+      <p className="mt-2 text-sm text-stone-500">
+        {solo
+          ? "Personal papers stay with you. Files for this trip stay with the trip."
+          : "Personal is only yours. Group is shared with everyone on the trip."}
+      </p>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {(
+          [
+            { id: "personal" as const, label: "Personal" },
+            { id: "group" as const, label: solo ? "This trip" : "Group" },
+          ]
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            aria-pressed={scope === tab.id}
+            onClick={() => setScope(tab.id)}
+            className={
+              scope === tab.id
+                ? "min-h-11 rounded-full bg-stone-900 px-3.5 text-sm font-medium text-white dark:bg-stone-100 dark:text-stone-900"
+                : "min-h-11 rounded-full border border-stone-300 px-3.5 text-sm font-medium text-stone-600 dark:border-stone-700 dark:text-stone-300"
+            }
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {scope === "group" ? (
+        <div className="mt-3 flex flex-wrap gap-2" aria-label="Filter documents">
+          {filters.map((item) => (
             <button
-              key={tab.id}
+              key={item}
               type="button"
-              role="tab"
-              aria-selected={scope === tab.id}
-              onClick={() => setScope(tab.id)}
+              aria-pressed={filter === item}
+              onClick={() => onFilter(item)}
               className={
-                scope === tab.id
-                  ? "min-h-11 flex-1 rounded-full bg-stone-900 px-3.5 py-1.5 text-sm font-medium text-white sm:flex-none dark:bg-stone-100 dark:text-stone-900"
-                  : "min-h-11 flex-1 rounded-full px-3.5 py-1.5 text-sm font-medium text-stone-600 sm:flex-none dark:text-stone-300"
+                filter === item
+                  ? "min-h-11 rounded-full bg-stamp px-3.5 text-sm font-medium text-white"
+                  : "min-h-11 rounded-full border border-stone-300 px-3.5 text-sm text-stone-600 dark:border-stone-700 dark:text-stone-300"
               }
             >
-              {tab.label}
+              {item === "all" ? "All" : item === "tickets" ? "Tickets" : item}
             </button>
           ))}
         </div>
-      </div>
+      ) : null}
 
-      <div key={scope} className="mt-6 animate-fade-in">
+      <div key={`${scope}-${filter}`} className="mt-6 animate-fade-in">
         {scope === "personal" ? (
-          <PersonalDocuments documents={personalDocuments} embedded />
+          <PersonalDocuments documents={personalDocuments} embedded hideForm />
         ) : (
           <>
-            {documents.length === 0 ? (
-              <p className="text-sm text-stone-500">No files yet.</p>
+            {showTickets && tickets.length > 0 ? (
+              <div>
+                {filter === "all" ? <h3 className="stamp-tag">Tickets</h3> : null}
+                <ul className="mt-2 grid gap-3">
+                  {tickets.map((ticket, index) => (
+                    <li key={ticket.id}>
+                      <TicketCard tripId={tripId} ticket={ticket} index={index} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {visibleCategories.length === 0 && !(showTickets && tickets.length > 0) ? (
+              <p className="text-sm text-stone-500">{filter === "tickets" ? "No tickets yet." : "No files yet."}</p>
             ) : (
-              <div className="grid gap-6">
-                {categories.map((category) => (
+              <div className="mt-6 grid gap-6">
+                {visibleCategories.map((category) => (
                   <div key={category}>
                     <h3 className="stamp-tag">{category}</h3>
                     <ul className="mt-2 divide-y divide-stone-200 border-y border-stone-200 dark:divide-stone-800 dark:border-stone-800">
@@ -373,10 +425,53 @@ function TripDocuments({
                 ))}
               </div>
             )}
-            <DocumentForm tripId={tripId} categories={categories} />
           </>
         )}
       </div>
+
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="new-document-title"
+        onClick={(event) => {
+          if (event.target === dialogRef.current) dialogRef.current?.close();
+        }}
+        className="!w-[min(36rem,calc(100dvw-1.5rem))] !max-h-[calc(100dvh-1.5rem)]"
+      >
+        <div className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm sm:p-6 dark:border-stone-800">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="field-label">{filter === "tickets" && scope === "group" ? "New ticket" : "New document"}</p>
+              <h2 id="new-document-title" className="mt-1 text-lg font-semibold">
+                {addLabel}
+              </h2>
+            </div>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => dialogRef.current?.close()}
+              className="grid size-11 shrink-0 place-items-center rounded-full text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+            >
+              ×
+            </button>
+          </div>
+          {scope === "personal" ? (
+            <PersonalDocuments
+              key={formKey}
+              documents={personalDocuments}
+              formOnly
+              onSaved={() => dialogRef.current?.close()}
+            />
+          ) : (
+            <DocumentForm
+              key={formKey}
+              tripId={tripId}
+              categories={categories}
+              defaultCategory={filter === "tickets" || filter === "all" ? "Flight ticket" : filter}
+              onSaved={() => dialogRef.current?.close()}
+            />
+          )}
+        </div>
+      </dialog>
     </div>
   );
 }

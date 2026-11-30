@@ -1,6 +1,7 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useRef, useOptimistic, useState, useTransition } from "react";
+import { PlusButton } from "@/components/plus-button";
 import { ThemedSelect } from "@/components/themed-select";
 import {
   computeBalances,
@@ -88,7 +89,6 @@ export function TripExpenses({
   today: string;
   solo: boolean;
 }) {
-  const [adding, setAdding] = useState(ledger.expenses.length === 0);
   const [section, setSection] = useState<"expenses" | "payments">("expenses");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [payerFilter, setPayerFilter] = useState("all");
@@ -157,21 +157,30 @@ export function TripExpenses({
     return source.trim().charAt(0).toUpperCase() || "?";
   };
 
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [formKey, setFormKey] = useState(0);
+
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h3 className="font-serif text-2xl font-semibold tracking-tight">Expenses</h3>
-          <p className="mt-1 text-sm text-stone-500">
+      <div className="rounded-2xl border border-stone-200 px-5 py-6 sm:px-8 dark:border-stone-800">
+        <div className="flex items-center justify-between gap-4">
+          <h3 className="min-w-0 font-serif text-2xl font-semibold tracking-tight whitespace-nowrap sm:text-3xl">
+            Expenses
+          </h3>
+          <PlusButton
+            label="Add expense"
+            onClick={() => {
+              setFormKey((key) => key + 1);
+              dialogRef.current?.showModal();
+            }}
+          />
+        </div>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+          <p className="text-sm text-stone-500">
             {solo
               ? "Add what you paid for. The totals stay with this trip."
               : "Add what you paid for. Shares, balances, and payments stay with the trip."}
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setAdding((value) => !value)} className={primary}>
-            {adding ? "Close" : "Add expense"}
-          </button>
           <label className="flex items-center gap-2 text-sm text-stone-500">
             Currency
             <span className="w-28">
@@ -191,16 +200,44 @@ export function TripExpenses({
         </div>
       </div>
 
-      {adding ? (
-        <ExpenseForm
-          tripId={tripId}
-          people={people}
-          currentUserId={currentUserId}
-          currency={currency}
-          today={today}
-          onSaved={() => setAdding(false)}
-        />
-      ) : null}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="new-expense-title"
+        onClick={(event) => {
+          if (event.target === dialogRef.current) dialogRef.current?.close();
+        }}
+        className="!w-[min(40rem,calc(100dvw-1.5rem))] !max-h-[calc(100dvh-1.5rem)]"
+      >
+        <div className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm sm:p-6 dark:border-stone-800">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <p className="field-label">New expense</p>
+              <h2 id="new-expense-title" className="mt-1 text-lg font-semibold">
+                Add an expense
+              </h2>
+            </div>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => dialogRef.current?.close()}
+              className="grid size-11 shrink-0 place-items-center rounded-full text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+            >
+              ×
+            </button>
+          </div>
+          <ExpenseForm
+            key={formKey}
+            tripId={tripId}
+            people={people}
+            currentUserId={currentUserId}
+            currency={currency}
+            today={today}
+            onSaved={() => dialogRef.current?.close()}
+            onCancel={() => dialogRef.current?.close()}
+            bare
+          />
+        </div>
+      </dialog>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className={card}>
@@ -768,6 +805,7 @@ function ExpenseForm({
   currency,
   today,
   expense,
+  bare = false,
   onSaved,
   onCancel,
 }: {
@@ -777,6 +815,7 @@ function ExpenseForm({
   currency: string;
   today: string;
   expense?: Ledger["expenses"][number];
+  bare?: boolean;
   onSaved: () => void;
   onCancel?: () => void;
 }) {
@@ -822,7 +861,7 @@ function ExpenseForm({
           if (!result.error) onSaved();
         })
       }
-      className={`${card} grid gap-4`}
+      className={bare ? "grid gap-4" : `${card} grid gap-4`}
     >
       {expense ? <p className="text-sm font-medium">Edit expense</p> : null}
       <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">

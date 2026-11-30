@@ -10,7 +10,7 @@ Travel Buddy is two clients of one account and one set of trips.
 - `apps/web` is the Next.js website. People edit trips here through server actions and server components.
 - `apps/mobile` is the Flutter app for Android and iOS. It draws its own screens. It cannot call server actions.
 
-A change to what a traveler can do is unfinished until you check both clients. The phone screens are Plan, Tickets, Papers, Money, Photos, Checklist, Luggage, and People, plus sign-in, creating a trip, search, and profile.
+A change to what a traveler can do is unfinished until you check both clients. The phone screens are Plan, Documents, Money, Photos, Checklist, Luggage, and People, plus sign-in, creating a trip, search, and profile.
 
 When the website gains a field, action, or rule the phone already shows, update the phone in the same change or say plainly what the phone still lacks. When the phone needs new behavior, add a JSON route under `apps/web/app/api/v1` that calls the existing `@travel-buddy/db` function. Do not invent a second copy of the rule in Dart.
 

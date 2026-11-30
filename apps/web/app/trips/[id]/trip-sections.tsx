@@ -56,7 +56,17 @@ const documentSuggestions = [
   "Other",
 ];
 
-export function DocumentForm({ tripId, categories }: { tripId: string; categories: string[] }) {
+export function DocumentForm({
+  tripId,
+  categories,
+  defaultCategory = "Flight ticket",
+  onSaved,
+}: {
+  tripId: string;
+  categories: string[];
+  defaultCategory?: string;
+  onSaved?: () => void;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -78,17 +88,18 @@ export function DocumentForm({ tripId, categories }: { tripId: string; categorie
       return;
     }
     form.reset();
+    onSaved?.();
     router.refresh();
   }
 
   return (
-    <form onSubmit={submit} className="mt-5 grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
+    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
       <label className="grid gap-1 text-sm">
         Category
         <ThemedSelect
           name="category"
           editable
-          defaultValue="Flight ticket"
+          defaultValue={defaultCategory}
           placeholder="Hotel voucher"
           options={options.map((option) => ({ value: option, label: option }))}
         />
@@ -123,14 +134,17 @@ export function TicketCard({
   index,
 }: {
   tripId: string;
-  ticket: { id: string; name: string };
+  ticket: { id: string; name: string; description: string };
   index: number;
 }) {
   const router = useRouter();
   const fieldId = useId();
+  const noteId = useId();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(ticket.name);
+  const [note, setNote] = useState(ticket.description);
   const [label, setLabel] = useState(ticket.name);
+  const [savedNote, setSavedNote] = useState(ticket.description);
   const [error, setError] = useState<string | null>(null);
   const [saving, startSave] = useTransition();
 
@@ -141,14 +155,15 @@ export function TicketCard({
       const response = await fetch(`/api/trips/${tripId}/tickets/${ticket.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: next }),
+        body: JSON.stringify({ name: next, description: note.trim() }),
       });
       const payload = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) {
-        setError(payload?.error ?? "Could not rename it.");
+        setError(payload?.error ?? "Could not save it.");
         return;
       }
       setLabel(next);
+      setSavedNote(note.trim());
       setError(null);
       setEditing(false);
       router.refresh();
@@ -165,7 +180,7 @@ export function TicketCard({
         <div className="perforation-y min-w-0 flex-1 px-4 py-3">
           {editing ? (
             <form
-              className="flex min-w-0 flex-wrap items-center gap-2"
+              className="grid min-w-0 gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 save();
@@ -183,45 +198,68 @@ export function TicketCard({
                 onChange={(event) => setDraft(event.target.value)}
                 className={nameField}
               />
-              <button
-                type="submit"
-                disabled={saving || draft.trim().length === 0}
-                className="rounded-lg bg-stamp px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-stamp-strong disabled:opacity-60 dark:text-stone-950"
-              >
-                {saving ? "Saving" : "Save"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDraft(label);
-                  setError(null);
-                  setEditing(false);
-                }}
-                className="text-sm text-stone-500"
-              >
-                Cancel
-              </button>
+              <label className="sr-only" htmlFor={noteId}>
+                Description
+              </label>
+              <textarea
+                id={noteId}
+                value={note}
+                maxLength={500}
+                rows={2}
+                placeholder="What this ticket is for"
+                onChange={(event) => setNote(event.target.value)}
+                className={`${nameField} w-full resize-y`}
+              />
+              <span className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={saving || draft.trim().length === 0}
+                  className="rounded-lg bg-stamp px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-stamp-strong disabled:opacity-60 dark:text-stone-950"
+                >
+                  {saving ? "Saving" : "Save"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft(label);
+                    setNote(savedNote);
+                    setError(null);
+                    setEditing(false);
+                  }}
+                  className="text-sm text-stone-500"
+                >
+                  Cancel
+                </button>
+              </span>
             </form>
           ) : (
-            <div className="flex min-w-0 items-start justify-between gap-2">
-              <a
-                href={`/api/trips/${tripId}/tickets/${ticket.id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="min-w-0 truncate text-sm font-medium underline decoration-stone-300 underline-offset-4"
-              >
-                {label}
-              </a>
-              <button
-                type="button"
-                onClick={() => {
-                  setDraft(label);
-                  setEditing(true);
-                }}
-                className="shrink-0 rounded-lg px-2 py-1 text-sm text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
-              >
-                Rename
-              </button>
+            <div className="min-w-0">
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <a
+                  href={`/api/trips/${tripId}/tickets/${ticket.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-w-0 flex-1 truncate text-sm font-medium underline decoration-stone-300 underline-offset-4"
+                >
+                  {label}
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft(label);
+                    setNote(savedNote);
+                    setEditing(true);
+                  }}
+                  className="shrink-0 rounded-lg px-2 py-1 text-sm text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
+                >
+                  {savedNote ? "Edit" : "Add description"}
+                </button>
+              </div>
+              {savedNote ? (
+                <p className="mt-1 w-full whitespace-pre-wrap text-sm leading-5 text-stone-600 dark:text-stone-400">
+                  {savedNote}
+                </p>
+              ) : null}
             </div>
           )}
           <span className="field-label mt-0.5 block">Open ticket</span>

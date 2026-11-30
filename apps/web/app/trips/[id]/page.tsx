@@ -57,6 +57,7 @@ export default async function TripPage({
         tickets={tickets.map((ticket) => ({
           id: ticket.id,
           name: ticket.name,
+          description: ticket.description,
         }))}
         documents={documents.map((document) => ({
           id: document.id,

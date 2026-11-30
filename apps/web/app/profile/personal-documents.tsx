@@ -29,9 +29,15 @@ type PersonalDocument = {
 export function PersonalDocuments({
   documents,
   embedded = false,
+  formOnly = false,
+  hideForm = false,
+  onSaved,
 }: {
   documents: PersonalDocument[];
   embedded?: boolean;
+  formOnly?: boolean;
+  hideForm?: boolean;
+  onSaved?: () => void;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -54,32 +60,11 @@ export function PersonalDocuments({
       return;
     }
     form.reset();
+    onSaved?.();
     router.refresh();
   }
 
-  const body = (
-    <>
-      {documents.length === 0 ? (
-        <p className="mt-5 text-sm text-stone-500">No documents yet.</p>
-      ) : (
-        <ul className="mt-5 divide-y divide-stone-200 border-y border-stone-200 dark:divide-stone-800 dark:border-stone-800">
-          {documents.map((document) => (
-            <li key={document.id} className="py-3">
-              <EditableDocument
-                name={document.name}
-                description={document.description}
-                href={`/api/profile/documents/${document.id}`}
-                endpoint={`/api/profile/documents/${document.id}`}
-              />
-              <p className="mt-1 flex items-center gap-2 text-xs text-stone-500">
-                <CategoryTag>{document.category}</CategoryTag>
-                Added {document.createdAt}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
-
+  const form = (
       <form onSubmit={submit} className="mt-5 grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
         <label className="grid gap-1 text-sm">
           Category
@@ -106,6 +91,33 @@ export function PersonalDocuments({
         </button>
         {error ? <p className="text-sm text-red-600 sm:col-span-3">{error}</p> : null}
       </form>
+  );
+
+  if (formOnly) return form;
+
+  const body = (
+    <>
+      {documents.length === 0 ? (
+        <p className="mt-5 text-sm text-stone-500">No documents yet.</p>
+      ) : (
+        <ul className="mt-5 divide-y divide-stone-200 border-y border-stone-200 dark:divide-stone-800 dark:border-stone-800">
+          {documents.map((document) => (
+            <li key={document.id} className="py-3">
+              <EditableDocument
+                name={document.name}
+                description={document.description}
+                href={`/api/profile/documents/${document.id}`}
+                endpoint={`/api/profile/documents/${document.id}`}
+              />
+              <p className="mt-1 flex items-center gap-2 text-xs text-stone-500">
+                <CategoryTag>{document.category}</CategoryTag>
+                Added {document.createdAt}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {hideForm ? null : form}
     </>
   );
 

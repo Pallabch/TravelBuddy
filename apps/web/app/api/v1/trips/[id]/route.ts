@@ -72,7 +72,7 @@ export async function GET(
       details: stop.details,
       participants: stop.participants,
     })),
-    tickets: tickets.map((ticket) => ({ id: ticket.id, name: ticket.name })),
+    tickets: tickets.map((ticket) => ({ id: ticket.id, name: ticket.name, description: ticket.description })),
     documents: documents.map((document) => ({
       id: document.id,
       name: document.name,

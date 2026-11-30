@@ -1,5 +1,5 @@
 import { getTicketForMember, renameTicket } from "@travel-buddy/db";
-import { documentName } from "@travel-buddy/validators";
+import { documentDescription, documentName } from "@travel-buddy/validators";
 import { auth } from "@/lib/auth/server";
 import { files } from "@/lib/storage";
 
@@ -41,16 +41,23 @@ export async function PATCH(
   if (!uuidPattern.test(id) || !uuidPattern.test(ticketId)) {
     return Response.json({ error: "That ticket was not found." }, { status: 404 });
   }
-  const body = (await request.json().catch(() => null)) as { name?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { name?: unknown; description?: unknown } | null;
   const name = documentName.safeParse(body?.name ?? "");
+  const description = documentDescription.safeParse(body?.description ?? "");
   if (!name.success) {
     return Response.json(
       { error: name.error.issues[0]?.message ?? "Name the ticket." },
       { status: 400 },
     );
   }
+  if (!description.success) {
+    return Response.json(
+      { error: description.error.issues[0]?.message ?? "Keep the description under 500 characters." },
+      { status: 400 },
+    );
+  }
   try {
-    await renameTicket(session.user.id, id, ticketId, name.data);
+    await renameTicket(session.user.id, id, ticketId, name.data, description.data);
   } catch (error) {
     const message = error instanceof Error ? error.message : "That ticket was not found.";
     return Response.json({ error: message }, { status: 404 });

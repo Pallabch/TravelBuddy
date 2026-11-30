@@ -181,6 +181,7 @@ export const tripTicket = pgTable("trip_ticket", {
     .notNull()
     .references(() => trip.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  description: text("description").notNull().default(""),
   objectKey: text("object_key").notNull(),
   contentType: text("content_type").notNull(),
   uploadedBy: text("uploaded_by").notNull(),

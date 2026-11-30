@@ -26,7 +26,9 @@ class TripWorkspace extends StatefulWidget {
 
 class _TripWorkspaceState extends State<TripWorkspace> {
   int _section = 0;
-  static const _labels = ['Plan', 'Tickets', 'Papers', 'Money', 'Photos', 'Checklist', 'Luggage', 'People'];
+  String _docFilter = 'all';
+  String _docScope = 'group';
+  static const _labels = ['Plan', 'Documents', 'Money', 'Photos', 'Checklist', 'Luggage', 'People'];
 
   TripDetail get detail => widget.detail;
 
@@ -72,7 +74,10 @@ class _TripWorkspaceState extends State<TripWorkspace> {
               itemBuilder: (context, index) {
                 final selected = index == _section;
                 return GestureDetector(
-                  onTap: () => setState(() => _section = index),
+                  onTap: () => setState(() {
+                    if (index == 1) _docFilter = 'all';
+                    _section = index;
+                  }),
                   child: Container(
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -97,29 +102,21 @@ class _TripWorkspaceState extends State<TripWorkspace> {
   Widget _body() {
     switch (_section) {
       case 1:
-        return _files(
-          detail.tickets,
-          empty: 'No tickets yet.',
-          onOpen: (file) => widget.onOpenFile('/api/trips/${detail.trip.id}/tickets/${file.id}', file.name),
-          onAdd: _addTicket,
-          onRename: (file) => _renameFile('/api/trips/${detail.trip.id}/tickets/${file.id}', file, description: false, canDelete: false),
-        );
-      case 2:
         return _papers();
-      case 3:
+      case 2:
         return _money();
-      case 4:
+      case 3:
         return const Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text('Coming soon. An album for this trip is not ready yet.', textAlign: TextAlign.center, style: TextStyle(color: muted)),
           ),
         );
-      case 5:
+      case 4:
         return _checks();
-      case 6:
+      case 5:
         return _luggage();
-      case 7:
+      case 6:
         return _people();
       default:
         return _plan();
@@ -224,77 +221,133 @@ class _TripWorkspaceState extends State<TripWorkspace> {
     });
   }
 
-  Widget _files(List<TripFile> files, {required String empty, required ValueChanged<TripFile> onOpen, required VoidCallback onAdd, required ValueChanged<TripFile> onRename}) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+  Widget _papers() {
+    final personal = _docScope == 'personal';
+    final categories = detail.documents.map((file) => file.category).where((category) => category.isNotEmpty).toSet().toList()..sort();
+    final filters = ['all', 'tickets', ...categories];
+    final showTickets = !personal && (_docFilter == 'all' || _docFilter == 'tickets');
+    final visibleDocs = detail.documents.where((file) {
+      if (_docFilter == 'all') return true;
+      if (_docFilter == 'tickets') return file.category.toLowerCase().contains('ticket');
+      return file.category == _docFilter;
+    }).toList();
+    return Column(
       children: [
-        FilledButton(onPressed: onAdd, child: const Text('Add a file')),
-        const SizedBox(height: 12),
-        if (files.isEmpty) Text(empty, style: const TextStyle(color: muted)),
-        for (final file in files)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(file.name),
-            subtitle: file.description.isEmpty ? (file.category.isEmpty ? null : Text(file.category)) : Text(file.description),
-            onTap: () => onOpen(file),
-            trailing: IconButton(icon: const Icon(Icons.edit_outlined), onPressed: () => onRename(file)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 12, 0),
+          child: Row(
+            children: [
+              const Expanded(child: Text('Documents', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, color: ink))),
+              _PlusButton(
+                onPressed: () => _addDocument(
+                  personal: personal,
+                  category: !personal && _docFilter == 'tickets' ? 'Flight ticket' : _docFilter != 'all' && _docFilter != 'tickets' ? _docFilter : 'Other',
+                ),
+              ),
+            ],
           ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            children: [
+              _FilterChip(label: 'Personal', selected: personal, onTap: () => setState(() => _docScope = 'personal')),
+              const SizedBox(width: 8),
+              _FilterChip(label: 'This trip', selected: !personal, onTap: () => setState(() => _docScope = 'group')),
+            ],
+          ),
+        ),
+        if (!personal) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: filters.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final item = filters[index];
+                final label = item == 'all' ? 'All' : item == 'tickets' ? 'Tickets' : item;
+                return _FilterChip(
+                  label: label,
+                  selected: _docFilter == item,
+                  onTap: () => setState(() => _docFilter = item),
+                );
+              },
+            ),
+          ),
+        ],
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            children: [
+              if (personal)
+                ..._fileTiles(
+                  detail.personalDocuments,
+                  empty: 'No personal papers yet.',
+                  onOpen: (file) => widget.onOpenFile('/api/profile/documents/${file.id}', file.name),
+                  onRename: (file) => _renameFile('/api/profile/documents/${file.id}', file, description: true),
+                )
+              else ...[
+                if (showTickets && detail.tickets.isNotEmpty) ...[
+                  if (_docFilter == 'all') const Text('Tickets', style: TextStyle(fontWeight: FontWeight.w600, color: stamp)),
+                  ..._fileTiles(
+                    detail.tickets,
+                    empty: '',
+                    onOpen: (file) => widget.onOpenFile('/api/trips/${detail.trip.id}/tickets/${file.id}', file.name),
+                    onRename: (file) => _renameFile('/api/trips/${detail.trip.id}/tickets/${file.id}', file, description: true, canDelete: false),
+                  ),
+                ],
+                if (visibleDocs.isEmpty && !(showTickets && detail.tickets.isNotEmpty))
+                  Text(_docFilter == 'tickets' ? 'No tickets yet.' : 'No shared papers yet.', style: const TextStyle(color: muted)),
+                ..._fileTiles(
+                  visibleDocs,
+                  empty: '',
+                  onOpen: (file) => widget.onOpenFile('/api/trips/${detail.trip.id}/documents/${file.id}', file.name),
+                  onRename: (file) => _renameFile('/api/trips/${detail.trip.id}/documents/${file.id}', file, description: true),
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }
 
-  Widget _papers() {
-    return DefaultTabController(
-      length: 2,
-      child: Column(
-        children: [
-          const TabBar(tabs: [Tab(text: 'Personal'), Tab(text: 'This trip')]),
-          Expanded(
-            child: TabBarView(
-              children: [
-                _files(
-                  detail.personalDocuments,
-                  empty: 'No personal papers yet.',
-                  onOpen: (file) => widget.onOpenFile('/api/profile/documents/${file.id}', file.name),
-                  onAdd: () => _addDocument(personal: true),
-                  onRename: (file) => _renameFile('/api/profile/documents/${file.id}', file, description: true),
-                ),
-                _files(
-                  detail.documents,
-                  empty: 'No shared papers yet.',
-                  onOpen: (file) => widget.onOpenFile('/api/trips/${detail.trip.id}/documents/${file.id}', file.name),
-                  onAdd: () => _addDocument(personal: false),
-                  onRename: (file) => _renameFile('/api/trips/${detail.trip.id}/documents/${file.id}', file, description: true),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+  List<Widget> _fileTiles(
+    List<TripFile> files, {
+    required String empty,
+    required ValueChanged<TripFile> onOpen,
+    required ValueChanged<TripFile> onRename,
+  }) {
+    if (files.isEmpty) {
+      return empty.isEmpty ? [] : [Text(empty, style: const TextStyle(color: muted))];
+    }
+    return [
+      for (final file in files)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(file.name),
+          subtitle: file.description.isEmpty
+              ? (file.category.isEmpty ? null : Text(file.category))
+              : Text(file.description, maxLines: 2, overflow: TextOverflow.ellipsis),
+          onTap: () => onOpen(file),
+          trailing: IconButton(icon: const Icon(Icons.edit_outlined), onPressed: () => onRename(file)),
+        ),
+    ];
   }
 
-  Future<void> _addTicket() async {
-    final picked = await FilePicker.platform.pickFiles(withData: true);
-    final file = picked?.files.single;
-    if (file == null || file.bytes == null) return;
-    await _run(() => widget.api.upload(
-          '/api/trips/${detail.trip.id}/tickets',
-          'file',
-          file.name,
-          file.bytes!,
-          _contentType(file.name),
-          {},
-        ));
-  }
-
-  Future<void> _addDocument({required bool personal}) async {
-    final category = TextEditingController(text: 'Other');
+  Future<void> _addDocument({required bool personal, String category = 'Other'}) async {
+    final categoryField = TextEditingController(text: category);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Category'),
-        content: TextField(controller: category, decoration: const InputDecoration(labelText: 'Category')),
+        content: TextField(controller: categoryField, decoration: const InputDecoration(labelText: 'Category')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Choose file')),
@@ -306,7 +359,7 @@ class _TripWorkspaceState extends State<TripWorkspace> {
     final file = picked?.files.single;
     if (file == null || file.bytes == null) return;
     final path = personal ? '/api/profile/documents' : '/api/trips/${detail.trip.id}/documents';
-    await _run(() => widget.api.upload(path, 'file', file.name, file.bytes!, _contentType(file.name), {'category': category.text.trim()}));
+    await _run(() => widget.api.upload(path, 'file', file.name, file.bytes!, _contentType(file.name), {'category': categoryField.text.trim()}));
   }
 
   Future<void> _renameFile(String path, TripFile file, {required bool description, bool canDelete = true}) async {
@@ -343,8 +396,15 @@ class _TripWorkspaceState extends State<TripWorkspace> {
 
   Widget _money() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 4, 12, 24),
       children: [
+        Row(
+          children: [
+            const Expanded(child: Text('Expenses', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, color: ink))),
+            _PlusButton(onPressed: _addExpense),
+          ],
+        ),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           children: [
@@ -366,8 +426,6 @@ class _TripWorkspaceState extends State<TripWorkspace> {
               title: Text('${debt.fromName} pays ${debt.toName}'),
               trailing: Text(formatMoney(debt.amountCents, detail.currency)),
             ),
-        const SizedBox(height: 8),
-        FilledButton(onPressed: _addExpense, child: const Text('Add an expense')),
         const SizedBox(height: 8),
         OutlinedButton(onPressed: _addSettlement, child: const Text('Record a payment')),
         const SizedBox(height: 12),
@@ -683,6 +741,51 @@ class _TripWorkspaceState extends State<TripWorkspace> {
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
         ],
+      ),
+    );
+  }
+}
+
+class _PlusButton extends StatelessWidget {
+  const _PlusButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: 'Add',
+      style: IconButton.styleFrom(backgroundColor: stamp, foregroundColor: card, fixedSize: const Size(44, 44)),
+      icon: const Icon(Icons.add),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? stamp : card,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: selected ? stamp : line),
+          ),
+          child: Text(label, style: TextStyle(color: selected ? card : ink, fontWeight: FontWeight.w600)),
+        ),
       ),
     );
   }

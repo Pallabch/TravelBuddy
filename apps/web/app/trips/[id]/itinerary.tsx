@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import { PlusButton } from "@/components/plus-button";
 import { formatDay } from "@/lib/format-day";
 import { addItineraryAction, deleteItineraryAction, updateItineraryAction } from "./actions";
 
@@ -66,17 +67,27 @@ export function TripItinerary({
   return (
     <>
       <article className="rounded-2xl border border-stone-200 px-5 py-6 sm:px-8 dark:border-stone-800">
-        <header className="flex flex-wrap items-end justify-between gap-4 border-b border-stone-200 pb-5 dark:border-stone-800">
-          <div>
-            <p className="field-label">Itinerary</p>
-            <h3 className="mt-1 font-serif text-3xl font-semibold tracking-tight">{title}</h3>
-            <p className="mt-1 text-sm text-stone-500">
+        <header className="border-b border-stone-200 pb-5 dark:border-stone-800">
+          <p className="field-label">Itinerary</p>
+          <div className="mt-1 flex items-center justify-between gap-4">
+            <h3 className="min-w-0 font-serif text-2xl font-semibold tracking-tight whitespace-nowrap sm:text-3xl">
+              {title}
+            </h3>
+            <AddStopButton
+              tripId={tripId}
+              defaultDay={startDate}
+              people={people}
+              currentUserId={currentUserId}
+              solo={solo}
+            />
+          </div>
+          <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+            <p className="text-sm text-stone-500">
               {destination} · {formatDay(startDate)} to {formatDay(endDate)} · {tripDays.length}{" "}
               {tripDays.length === 1 ? "day" : "days"} · {stops.length}{" "}
               {stops.length === 1 ? "stop" : "stops"}
             </p>
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex flex-wrap items-end gap-2">
             <div className="flex rounded-full border border-stone-300 p-1 dark:border-stone-700">
               <button
                 type="button"
@@ -108,6 +119,7 @@ export function TripItinerary({
                 ))}
               </select>
             </label>
+            </div>
           </div>
         </header>
 
@@ -177,14 +189,71 @@ export function TripItinerary({
           })}
         </ol>
       </article>
+    </>
+  );
+}
 
-      <ItineraryForm
-        tripId={tripId}
-        defaultDay={startDate}
-        people={people}
-        currentUserId={currentUserId}
-        solo={solo}
-      />
+function AddStopButton({
+  tripId,
+  defaultDay,
+  people,
+  currentUserId,
+  solo,
+}: {
+  tripId: string;
+  defaultDay: string;
+  people: Person[];
+  currentUserId: string;
+  solo: boolean;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [formKey, setFormKey] = useState(0);
+
+  function open() {
+    setFormKey((key) => key + 1);
+    dialogRef.current?.showModal();
+  }
+
+  return (
+    <>
+      <PlusButton label="Add itinerary" onClick={open} />
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="new-stop-title"
+        onClick={(event) => {
+          if (event.target === dialogRef.current) dialogRef.current?.close();
+        }}
+        className="!w-[min(36rem,calc(100dvw-1.5rem))] !max-h-[calc(100dvh-1.5rem)]"
+      >
+        <div className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm sm:p-6 dark:border-stone-800">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="field-label">New stop</p>
+              <h2 id="new-stop-title" className="mt-1 text-lg font-semibold">
+                Add to the itinerary
+              </h2>
+            </div>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => dialogRef.current?.close()}
+              className="grid size-11 shrink-0 place-items-center rounded-full text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+            >
+              ×
+            </button>
+          </div>
+          <ItineraryForm
+            key={formKey}
+            tripId={tripId}
+            defaultDay={defaultDay}
+            people={people}
+            currentUserId={currentUserId}
+            solo={solo}
+            embedded
+            onCancel={() => dialogRef.current?.close()}
+          />
+        </div>
+      </dialog>
     </>
   );
 }
@@ -352,6 +421,7 @@ function ItineraryForm({
   currentUserId,
   solo,
   stop,
+  embedded = false,
   onCancel,
   onSaved,
 }: {
@@ -361,6 +431,7 @@ function ItineraryForm({
   currentUserId: string;
   solo: boolean;
   stop?: Stop;
+  embedded?: boolean;
   onCancel?: () => void;
   onSaved?: () => void;
 }) {
@@ -384,13 +455,17 @@ function ItineraryForm({
       className={
         stop
           ? "mt-3 grid gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-[1fr_8rem] dark:border-stone-700 dark:bg-stone-900"
-          : "mt-6 grid gap-3 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm sm:grid-cols-[1fr_8rem] dark:border-stone-800"
+          : embedded
+            ? "mt-4 grid gap-3 sm:grid-cols-[1fr_8rem]"
+            : "mt-6 grid gap-3 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm sm:grid-cols-[1fr_8rem] dark:border-stone-800"
       }
     >
-      <div className="sm:col-span-2">
-        <p className="field-label">{stop ? "Edit stop" : "New stop"}</p>
-        <p className="mt-1 text-sm font-semibold">{stop ? "Change this plan" : "Add to the itinerary"}</p>
-      </div>
+      {embedded ? null : (
+        <div className="sm:col-span-2">
+          <p className="field-label">{stop ? "Edit stop" : "New stop"}</p>
+          <p className="mt-1 text-sm font-semibold">{stop ? "Change this plan" : "Add to the itinerary"}</p>
+        </div>
+      )}
       <label className="grid gap-1 text-sm">
         Day
         <input name="day" type="date" required defaultValue={stop?.day ?? defaultDay} className={field} />
@@ -454,11 +529,11 @@ function ItineraryForm({
           </div>
         </fieldset>
       )}
-      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+      <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:flex-wrap sm:items-center">
         <button
           type="submit"
           disabled={pending}
-          className="whitespace-nowrap rounded-lg bg-stamp px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-stamp-strong disabled:opacity-60 dark:text-stone-950"
+          className="min-h-11 whitespace-nowrap rounded-lg bg-stamp px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-stamp-strong disabled:opacity-60 sm:min-h-0 dark:text-stone-950"
         >
           {pending ? "Saving" : stop ? "Save changes" : "Add to itinerary"}
         </button>
