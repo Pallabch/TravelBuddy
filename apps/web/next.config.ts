@@ -10,6 +10,9 @@ loadEnvConfig(repoRoot);
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  experimental: {
+    agentUpgrade: "security",
+  },
   transpilePackages: ["@travel-buddy/db"],
   serverExternalPackages: ["pg", "@modelcontextprotocol/sdk"],
   turbopack: {
