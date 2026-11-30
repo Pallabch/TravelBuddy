@@ -16,4 +16,6 @@ When the website gains a field, action, or rule the phone already shows, update 
 
 File upload and download stay on the existing routes (`/api/trips/...`, `/api/profile/...`). The phone sends the same session cookie it received from `/api/auth`.
 
+`/api/mcp` is an MCP server for other agents. It calls the same database functions. A traveler creates the token on their profile.
+
 `apps/mobile/lib/preview_main.dart` is a sample for looking at screens. It is not the product.

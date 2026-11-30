@@ -1,8 +1,9 @@
-import { getProfile, listPersonalDocuments } from "@travel-buddy/db";
+import { getProfile, listAccessTokens, listPersonalDocuments } from "@travel-buddy/db";
 import { AppShell } from "@/components/app-shell";
 import { auth } from "@/lib/auth/server";
 import { formatDay } from "@/lib/format-day";
 import { redirect } from "next/navigation";
+import { AgentAccess } from "./agent-access";
 import { PersonalDocuments } from "./personal-documents";
 import { ProfileForm } from "./profile-form";
 import { ProfilePhoto } from "./profile-photo";
@@ -15,9 +16,10 @@ export default async function ProfilePage() {
     redirect("/");
   }
 
-  const [row, documents] = await Promise.all([
+  const [row, documents, tokens] = await Promise.all([
     getProfile(session.user.id, { name: session.user.name, email: session.user.email }),
     listPersonalDocuments(session.user.id),
+    listAccessTokens(session.user.id),
   ]);
 
   return (
@@ -51,6 +53,15 @@ export default async function ProfilePage() {
           />
         </div>
       </section>
+
+      <AgentAccess
+        tokens={tokens.map((token) => ({
+          id: token.id,
+          label: token.label,
+          createdAt: formatDay(token.createdAt.toISOString()),
+          lastUsedAt: token.lastUsedAt ? formatDay(token.lastUsedAt.toISOString()) : null,
+        }))}
+      />
 
       <PersonalDocuments
         documents={documents.map((document) => ({

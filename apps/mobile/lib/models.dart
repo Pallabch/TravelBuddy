@@ -165,11 +165,19 @@ class Settlement {
 }
 
 class Debt {
-  Debt({required this.fromName, required this.toName, required this.amountCents});
+  Debt({
+    required this.fromName,
+    required this.toName,
+    required this.amountCents,
+    this.fromUser = '',
+    this.toUser = '',
+  });
 
   final String fromName;
   final String toName;
   final int amountCents;
+  final String fromUser;
+  final String toUser;
 }
 
 class CheckItem {
@@ -278,6 +286,8 @@ class TripDetail {
           fromName: row['fromName'] as String? ?? '',
           toName: row['toName'] as String? ?? '',
           amountCents: asInt(row['amountCents']),
+          fromUser: row['fromUser'] as String? ?? '',
+          toUser: row['toUser'] as String? ?? '',
         );
       }).toList(),
       groupChecks: _sections(checklist['group']),

@@ -68,10 +68,9 @@ export function TripItinerary({
     <>
       <article className="rounded-2xl border border-stone-200 px-5 py-6 sm:px-8 dark:border-stone-800">
         <header className="border-b border-stone-200 pb-5 dark:border-stone-800">
-          <p className="field-label">Itinerary</p>
-          <div className="mt-1 flex items-center justify-between gap-4">
+          <div className="flex items-center justify-between gap-4">
             <h3 className="min-w-0 font-serif text-2xl font-semibold tracking-tight whitespace-nowrap sm:text-3xl">
-              {title}
+              Itinerary
             </h3>
             <AddStopButton
               tripId={tripId}
@@ -81,6 +80,9 @@ export function TripItinerary({
               solo={solo}
             />
           </div>
+          <p className="mt-2 min-w-0 font-serif text-xl font-semibold tracking-tight whitespace-nowrap sm:text-2xl">
+            {title}
+          </p>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
             <p className="text-sm text-stone-500">
               {destination} · {formatDay(startDate)} to {formatDay(endDate)} · {tripDays.length}{" "}

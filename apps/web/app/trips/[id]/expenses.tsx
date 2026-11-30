@@ -89,7 +89,10 @@ export function TripExpenses({
   today: string;
   solo: boolean;
 }) {
-  const [section, setSection] = useState<"expenses" | "payments">("expenses");
+  const [tab, setTab] = useState<"expenses" | "balances" | "totals">("expenses");
+  const paymentRef = useRef<HTMLDialogElement>(null);
+  const [paymentKey, setPaymentKey] = useState(0);
+  const [paymentDraft, setPaymentDraft] = useState({ fromUser: "", toUser: "", amount: "" });
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [payerFilter, setPayerFilter] = useState("all");
   const [pending, startTransition] = useTransition();
@@ -159,6 +162,19 @@ export function TripExpenses({
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [formKey, setFormKey] = useState(0);
+  const otherId = people.find((person) => person.userId !== currentUserId)?.userId ?? "";
+
+  function openPayment(draft?: { fromUser: string; toUser: string; amount: string }) {
+    setPaymentDraft(
+      draft ?? {
+        fromUser: currentUserId,
+        toUser: otherId,
+        amount: "",
+      },
+    );
+    setPaymentKey((key) => key + 1);
+    paymentRef.current?.showModal();
+  }
 
   return (
     <div className="grid gap-6">
@@ -167,19 +183,34 @@ export function TripExpenses({
           <h3 className="min-w-0 font-serif text-2xl font-semibold tracking-tight whitespace-nowrap sm:text-3xl">
             Expenses
           </h3>
-          <PlusButton
-            label="Add expense"
-            onClick={() => {
-              setFormKey((key) => key + 1);
-              dialogRef.current?.showModal();
-            }}
-          />
+          <div className="flex shrink-0 items-center gap-2">
+            {solo ? null : (
+              <button
+                type="button"
+                onClick={() => openPayment()}
+                className="min-h-11 rounded-full border border-stone-300 px-4 text-sm font-medium hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-900"
+              >
+                Settle up
+              </button>
+            )}
+            <PlusButton
+              label="Add expense"
+              onClick={() => {
+                setFormKey((key) => key + 1);
+                dialogRef.current?.showModal();
+              }}
+            />
+          </div>
         </div>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
           <p className="text-sm text-stone-500">
             {solo
               ? "Add what you paid for. The totals stay with this trip."
-              : "Add what you paid for. Shares, balances, and payments stay with the trip."}
+              : myBalance > 0
+                ? `You are owed ${money(myBalance)}.`
+                : myBalance < 0
+                  ? `You owe ${money(-myBalance)}.`
+                  : "You are settled up."}
           </p>
           <label className="flex items-center gap-2 text-sm text-stone-500">
             Currency
@@ -239,6 +270,37 @@ export function TripExpenses({
         </div>
       </dialog>
 
+      <div
+        role="tablist"
+        aria-label="Expenses"
+        className="flex w-full rounded-full border border-stone-300 bg-stone-100 p-1 sm:w-fit dark:border-stone-700 dark:bg-stone-900"
+      >
+        {(
+          [
+            { id: "expenses", label: "Expenses" },
+            { id: "balances", label: "Balances" },
+            { id: "totals", label: "Totals" },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            onClick={() => setTab(item.id)}
+            className={
+              tab === item.id
+                ? "min-h-11 flex-1 rounded-full bg-stone-900 px-3.5 py-1.5 text-sm font-medium text-white sm:flex-none dark:bg-stone-100 dark:text-stone-900"
+                : "min-h-11 flex-1 rounded-full px-3.5 py-1.5 text-sm font-medium text-stone-600 sm:flex-none dark:text-stone-300"
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "totals" ? (
+      <div className="grid gap-6">
       <div className="grid gap-3 sm:grid-cols-3">
         <div className={card}>
           <p className="field-label">Trip total</p>
@@ -300,6 +362,40 @@ export function TripExpenses({
         </ul>
       </section>
 
+      {categoryTotals.length > 0 ? (
+        <section className={card}>
+          <h3 className="text-sm font-semibold">By category</h3>
+          <ul className="mt-3 grid gap-3">
+            {categoryTotals.map(([category, cents]) => (
+              <li key={category}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab("expenses");
+                    setCategoryFilter(category);
+                  }}
+                  className="w-full text-left"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="stamp-tag">{category}</span>
+                    <span className="text-sm tabular-nums text-stone-500">{money(cents)}</span>
+                  </div>
+                  <div className="mt-2 h-1.5 rounded-full bg-stone-100 dark:bg-stone-800">
+                    <div
+                      className="h-1.5 rounded-full bg-stamp"
+                      style={{ width: `${total === 0 ? 0 : Math.max(4, (cents / total) * 100)}%` }}
+                    />
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      </div>
+      ) : null}
+
+      {tab === "balances" ? (
       <section className={card}>
         <h3 className="text-sm font-semibold">To settle</h3>
         {payments.length === 0 ? (
@@ -323,88 +419,25 @@ export function TripExpenses({
                 <p className="text-sm font-semibold tabular-nums">{money(payment.amountCents)}</p>
                 <button
                   type="button"
-                  disabled={pending}
                   onClick={() =>
-                    startTransition(async () => {
-                      await addSettlementAction(tripId, {
-                        fromUser: payment.fromUser,
-                        toUser: payment.toUser,
-                        amount: (payment.amountCents / 100).toFixed(2),
-                      });
-                      setSection("payments");
+                    openPayment({
+                      fromUser: payment.fromUser,
+                      toUser: payment.toUser,
+                      amount: (payment.amountCents / 100).toFixed(2),
                     })
                   }
                   className={secondary}
                 >
-                  Mark as paid
+                  Settle up
                 </button>
               </li>
             ))}
           </ul>
         )}
       </section>
-
-      {categoryTotals.length > 0 ? (
-        <section className={card}>
-          <h3 className="text-sm font-semibold">By category</h3>
-          <ul className="mt-3 grid gap-3">
-            {categoryTotals.map(([category, cents]) => (
-              <li key={category}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSection("expenses");
-                    setCategoryFilter(category);
-                  }}
-                  className="w-full text-left"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="stamp-tag">{category}</span>
-                    <span className="text-sm tabular-nums text-stone-500">{money(cents)}</span>
-                  </div>
-                  <div className="mt-2 h-1.5 rounded-full bg-stone-100 dark:bg-stone-800">
-                    <div
-                      className="h-1.5 rounded-full bg-stamp"
-                      style={{ width: `${Math.max(4, (cents / total) * 100)}%` }}
-                    />
-                  </div>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
       ) : null}
 
-      <div
-        role="tablist"
-        aria-label="Expense records"
-        className="flex w-full rounded-full border border-stone-300 bg-stone-100 p-1 sm:w-fit dark:border-stone-700 dark:bg-stone-900"
-      >
-        {(
-          [
-            { id: "expenses" as const, label: "Expenses", count: ledger.expenses.length },
-            { id: "payments" as const, label: "Recorded payments", count: ledger.settlements.length },
-          ]
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={section === tab.id}
-            onClick={() => setSection(tab.id)}
-            className={
-              section === tab.id
-                ? "min-h-11 flex-1 rounded-full bg-stone-900 px-3.5 py-1.5 text-sm font-medium text-white sm:flex-none dark:bg-stone-100 dark:text-stone-900"
-                : "min-h-11 flex-1 rounded-full px-3.5 py-1.5 text-sm font-medium text-stone-600 sm:flex-none dark:text-stone-300"
-            }
-          >
-            {tab.label}
-            <span className="ml-1.5 tabular-nums opacity-70">{tab.count}</span>
-          </button>
-        ))}
-      </div>
-
-      {section === "expenses" ? (
+      {tab === "expenses" ? (
         <section className="grid gap-3">
           {ledger.expenses.length > 0 ? (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -458,13 +491,18 @@ export function TripExpenses({
             </ul>
           )}
         </section>
-      ) : (
+      ) : null}
+
+      {tab === "balances" ? (
         <section className="grid gap-3">
-          <p className="text-sm text-stone-500">
-            {solo
-              ? "Payments you record, separate from the cost of an item."
-              : "Money one person paid another. Item costs stay under Expenses."}
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-stone-500">Money one person paid another, apart from an expense.</p>
+            {solo ? null : (
+              <button type="button" onClick={() => openPayment()} className={secondary}>
+                Record a payment
+              </button>
+            )}
+          </div>
           {recorded.length === 0 ? (
             <p className="text-sm text-stone-500">No payments recorded yet.</p>
           ) : (
@@ -489,9 +527,47 @@ export function TripExpenses({
               ))}
             </ul>
           )}
-          <PaymentForm tripId={tripId} people={people} currentUserId={currentUserId} />
         </section>
-      )}
+      ) : null}
+
+      <dialog
+        ref={paymentRef}
+        aria-labelledby="settle-up-title"
+        onClick={(event) => {
+          if (event.target === paymentRef.current) paymentRef.current?.close();
+        }}
+        className="!w-[min(28rem,calc(100dvw-1.5rem))] !max-h-[calc(100dvh-1.5rem)] !overflow-visible"
+      >
+        <div className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm sm:p-6 dark:border-stone-800">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <p className="field-label">Settle up</p>
+              <h2 id="settle-up-title" className="mt-1 text-lg font-semibold">
+                Record a payment
+              </h2>
+            </div>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => paymentRef.current?.close()}
+              className="grid size-11 shrink-0 place-items-center rounded-full text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+            >
+              ×
+            </button>
+          </div>
+          <PaymentForm
+            key={paymentKey}
+            tripId={tripId}
+            people={people}
+            currentUserId={currentUserId}
+            fromUser={paymentDraft.fromUser}
+            toUser={paymentDraft.toUser}
+            amount={paymentDraft.amount}
+            onSaved={() => paymentRef.current?.close()}
+            onCancel={() => paymentRef.current?.close()}
+          />
+        </div>
+      </dialog>
     </div>
   );
 }
@@ -704,27 +780,27 @@ function PaymentForm({
   tripId,
   people,
   currentUserId,
+  fromUser,
+  toUser,
+  amount,
+  onSaved,
+  onCancel,
 }: {
   tripId: string;
   people: Person[];
   currentUserId: string;
+  fromUser: string;
+  toUser: string;
+  amount: string;
+  onSaved: () => void;
+  onCancel: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const other = people.find((person) => person.userId !== currentUserId)?.userId ?? currentUserId;
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-3 text-sm text-stone-500 underline-offset-4 hover:underline"
-      >
-        Record a payment
-      </button>
-    );
-  }
+  const options = people.map((person) => ({
+    value: person.userId,
+    label: person.userId === currentUserId ? "You" : person.name,
+  }));
 
   return (
     <form
@@ -736,46 +812,39 @@ function PaymentForm({
             amount: String(formData.get("amount")),
           });
           setError(result.error ?? null);
-          if (!result.error) setOpen(false);
+          if (!result.error) onSaved();
         })
       }
-      className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_8rem_auto] sm:items-end"
+      className="grid gap-4"
     >
       <label className="grid gap-1 text-sm">
         Who paid
-        <ThemedSelect
-          name="fromUser"
-          defaultValue={currentUserId}
-          options={people.map((person) => ({
-            value: person.userId,
-            label: person.userId === currentUserId ? "You" : person.name,
-          }))}
-        />
+        <ThemedSelect name="fromUser" defaultValue={fromUser || currentUserId} options={options} />
       </label>
       <label className="grid gap-1 text-sm">
-        To
-        <ThemedSelect
-          name="toUser"
-          defaultValue={other}
-          options={people.map((person) => ({
-            value: person.userId,
-            label: person.userId === currentUserId ? "You" : person.name,
-          }))}
-        />
+        Who got paid
+        <ThemedSelect name="toUser" defaultValue={toUser} options={options} />
       </label>
       <label className="grid gap-1 text-sm">
         Amount
-        <input name="amount" required inputMode="decimal" placeholder="25.00" className={field} />
+        <input
+          name="amount"
+          required
+          inputMode="decimal"
+          placeholder="25.00"
+          defaultValue={amount}
+          className={field}
+        />
       </label>
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className={primary}>
-          Save
+          {pending ? "Saving" : "Save payment"}
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="text-sm text-stone-500">
+        <button type="button" onClick={onCancel} className="text-sm text-stone-500">
           Cancel
         </button>
       </div>
-      {error ? <p className="text-sm text-red-600 sm:col-span-4">{error}</p> : null}
+      {error ? <p className="text-sm text-red-600">{error}</p> : null}
     </form>
   );
 }

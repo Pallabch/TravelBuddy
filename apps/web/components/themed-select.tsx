@@ -14,6 +14,8 @@ export function ThemedSelect({
   editable = false,
   disabled = false,
   placeholder,
+  openOnFocus = true,
+  listClassName = "max-h-60",
 }: {
   name?: string;
   value?: string;
@@ -23,6 +25,8 @@ export function ThemedSelect({
   editable?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  openOnFocus?: boolean;
+  listClassName?: string;
 }) {
   const [internal, setInternal] = useState(defaultValue);
   const selected = value ?? internal;
@@ -81,7 +85,9 @@ export function ThemedSelect({
               setInternal(event.target.value);
               setOpen(true);
             }}
-            onFocus={() => setOpen(true)}
+            onFocus={() => {
+              if (openOnFocus) setOpen(true);
+            }}
             className={`${field} pr-9`}
           />
           <button
@@ -113,7 +119,7 @@ export function ThemedSelect({
       {open ? (
         <ul
           role="listbox"
-          className="absolute z-30 mt-1 max-h-60 w-full min-w-40 overflow-auto rounded-xl border border-stone-200 bg-card p-1 shadow-lg dark:border-stone-700"
+          className={`absolute z-30 mt-1 w-full min-w-40 overflow-auto rounded-xl border border-stone-200 bg-card p-1 shadow-lg dark:border-stone-700 ${listClassName}`}
         >
           {shown.map((option) => {
             const active = option.value === submitted || option.label === query;

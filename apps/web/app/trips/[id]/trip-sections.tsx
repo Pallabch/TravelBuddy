@@ -93,31 +93,32 @@ export function DocumentForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
-      <label className="grid gap-1 text-sm">
+    <form onSubmit={submit} className="mt-4 grid min-w-0 gap-4">
+      <label className="grid min-w-0 gap-1 text-sm">
         Category
         <ThemedSelect
           name="category"
-          editable
+          listClassName="max-h-96"
           defaultValue={defaultCategory}
-          placeholder="Hotel voucher"
           options={options.map((option) => ({ value: option, label: option }))}
         />
       </label>
-      <label className="grid gap-1 text-sm">
+      <label className="grid min-w-0 gap-1 text-sm">
         File
-        <input
-          name="file"
-          type="file"
-          required
-          accept="application/pdf,image/jpeg,image/png,image/webp,text/plain"
-          className="py-1.5 text-sm"
-        />
+        <span className="block min-w-0 overflow-hidden">
+          <input
+            name="file"
+            type="file"
+            required
+            accept="application/pdf,image/jpeg,image/png,image/webp,text/plain"
+            className="block w-full max-w-full min-w-0 text-sm text-stone-500 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-stone-300 file:bg-card file:px-3 file:py-2 file:text-sm file:font-medium file:text-stone-900 file:shadow-sm hover:file:border-stone-900 dark:text-stone-400 dark:file:border-stone-600 dark:file:text-stone-100 dark:hover:file:border-stone-100"
+          />
+        </span>
       </label>
-      <button type="submit" disabled={pending} className={button}>
+      <button type="submit" disabled={pending} className={`${button} justify-self-start`}>
         {pending ? "Uploading" : "Add document"}
       </button>
-      {error ? <p className="text-sm text-red-600 sm:col-span-3">{error}</p> : null}
+      {error ? <p className="text-sm text-red-600">{error}</p> : null}
     </form>
   );
 }

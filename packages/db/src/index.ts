@@ -2,6 +2,12 @@ export { databaseHost, db, pool } from "./client.ts";
 export { pingDatabase } from "./ping-database.ts";
 export { createTripForUser, listTripsForUser } from "./trips.ts";
 export { getProfile, saveProfile, setAvatarKey } from "./profile.ts";
+export {
+  createAccessToken,
+  listAccessTokens,
+  revokeAccessToken,
+  userIdForAccessToken,
+} from "./access-token.ts";
 export { searchPeople, searchTripsForUser } from "./search.ts";
 export {
   addPersonalDocument,

@@ -65,28 +65,36 @@ export function PersonalDocuments({
   }
 
   const form = (
-      <form onSubmit={submit} className="mt-5 grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
-        <label className="grid gap-1 text-sm">
+      <form
+        onSubmit={submit}
+        className={
+          formOnly
+            ? "mt-4 grid min-w-0 gap-4"
+            : "mt-5 grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end"
+        }
+      >
+        <label className="grid min-w-0 gap-1 text-sm">
           Category
           <ThemedSelect
             name="category"
-            editable
+            listClassName={formOnly ? "max-h-96" : "max-h-60"}
             defaultValue="Passport"
-            placeholder="Passport"
             options={categories.map((category) => ({ value: category, label: category }))}
           />
         </label>
-        <label className="grid gap-1 text-sm">
+        <label className="grid min-w-0 gap-1 text-sm">
           File
-          <input
-            name="file"
-            type="file"
-            required
-            accept="application/pdf,image/jpeg,image/png,image/webp"
-            className="py-1.5 text-sm"
-          />
+          <span className="block min-w-0 overflow-hidden">
+            <input
+              name="file"
+              type="file"
+              required
+              accept="application/pdf,image/jpeg,image/png,image/webp"
+              className="block w-full max-w-full min-w-0 text-sm text-stone-500 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-stone-300 file:bg-card file:px-3 file:py-2 file:text-sm file:font-medium file:text-stone-900 file:shadow-sm hover:file:border-stone-900 dark:text-stone-400 dark:file:border-stone-600 dark:file:text-stone-100 dark:hover:file:border-stone-100"
+            />
+          </span>
         </label>
-        <button type="submit" disabled={pending} className={button}>
+        <button type="submit" disabled={pending} className={`${button} ${formOnly ? "justify-self-start" : ""}`}>
           {pending ? "Uploading" : "Add document"}
         </button>
         {error ? <p className="text-sm text-red-600 sm:col-span-3">{error}</p> : null}

@@ -1,6 +1,7 @@
 import {
   boolean,
   date,
+  index,
   integer,
   pgTable,
   primaryKey,
@@ -20,6 +21,19 @@ export const profile = pgTable("profile", {
   avatarKey: text("avatar_key"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const accessToken = pgTable(
+  "access_token",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull(),
+    label: text("label").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (table) => [index("access_token_user_id_idx").on(table.userId)],
+);
 
 export const trip = pgTable("trip", {
   id: uuid("id").primaryKey().defaultRandom(),

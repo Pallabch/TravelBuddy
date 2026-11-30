@@ -26,6 +26,7 @@ class TripWorkspace extends StatefulWidget {
 
 class _TripWorkspaceState extends State<TripWorkspace> {
   int _section = 0;
+  int _moneyTab = 0;
   String _docFilter = 'all';
   String _docScope = 'group';
   static const _labels = ['Plan', 'Documents', 'Money', 'Photos', 'Checklist', 'Luggage', 'People'];
@@ -342,16 +343,29 @@ class _TripWorkspaceState extends State<TripWorkspace> {
   }
 
   Future<void> _addDocument({required bool personal, String category = 'Other'}) async {
-    final categoryField = TextEditingController(text: category);
+    final choices = personal
+        ? ['Passport', 'National ID', 'Driving licence', 'Visa', 'Travel insurance', 'Vaccination record', 'Other']
+        : ['Flight ticket', 'Hotel voucher', 'Train ticket', 'Car rental', 'Visa', 'Travel insurance', 'Activity booking', 'Other'];
+    if (category.isNotEmpty && !choices.contains(category)) choices.add(category);
+    var selected = choices.contains(category) ? category : choices.first;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Category'),
-        content: TextField(controller: categoryField, decoration: const InputDecoration(labelText: 'Category')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Choose file')),
-        ],
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Category'),
+          content: DropdownButtonFormField<String>(
+            initialValue: selected,
+            items: [for (final choice in choices) DropdownMenuItem(value: choice, child: Text(choice))],
+            onChanged: (value) {
+              if (value == null) return;
+              setLocal(() => selected = value);
+            },
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Choose file')),
+          ],
+        ),
       ),
     );
     if (ok != true) return;
@@ -359,7 +373,7 @@ class _TripWorkspaceState extends State<TripWorkspace> {
     final file = picked?.files.single;
     if (file == null || file.bytes == null) return;
     final path = personal ? '/api/profile/documents' : '/api/trips/${detail.trip.id}/documents';
-    await _run(() => widget.api.upload(path, 'file', file.name, file.bytes!, _contentType(file.name), {'category': categoryField.text.trim()}));
+    await _run(() => widget.api.upload(path, 'file', file.name, file.bytes!, _contentType(file.name), {'category': selected}));
   }
 
   Future<void> _renameFile(String path, TripFile file, {required bool description, bool canDelete = true}) async {
@@ -395,61 +409,157 @@ class _TripWorkspaceState extends State<TripWorkspace> {
   }
 
   Widget _money() {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 12, 24),
+    final solo = detail.people.length < 2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Expanded(child: Text('Expenses', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, color: ink))),
-            _PlusButton(onPressed: _addExpense),
-          ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 12, 0),
+          child: Row(
+            children: [
+              const Expanded(child: Text('Expenses', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, color: ink))),
+              if (!solo)
+                TextButton(
+                  onPressed: _addSettlement,
+                  child: const Text('Settle up', style: TextStyle(color: stamp, fontWeight: FontWeight.w600)),
+                ),
+              _PlusButton(onPressed: _addExpense),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final code in const ['INR', 'USD', 'EUR', 'GBP', 'THB', 'SGD', 'AED', 'AUD'])
-              ChoiceChip(
-                label: Text(code),
-                selected: detail.currency == code,
-                onSelected: (_) => _act({'op': 'setCurrency', 'currency': code}),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (detail.debts.isEmpty)
-          const Text('Nobody owes anyone.', style: TextStyle(color: muted))
-        else
-          for (final debt in detail.debts)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('${debt.fromName} pays ${debt.toName}'),
-              trailing: Text(formatMoney(debt.amountCents, detail.currency)),
-            ),
         const SizedBox(height: 8),
-        OutlinedButton(onPressed: _addSettlement, child: const Text('Record a payment')),
-        const SizedBox(height: 12),
-        for (final expense in detail.expenses)
+        SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            children: [
+              for (final (index, label) in const [(0, 'Expenses'), (1, 'Balances'), (2, 'Totals')]) ...[
+                _FilterChip(label: label, selected: _moneyTab == index, onTap: () => setState(() => _moneyTab = index)),
+                const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            children: switch (_moneyTab) {
+              1 => _balanceTiles(solo),
+              2 => _totalTiles(),
+              _ => _expenseTiles(),
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _expenseTiles() {
+    if (detail.expenses.isEmpty) {
+      return const [Text('No expenses yet.', style: TextStyle(color: muted))];
+    }
+    return [
+      for (final expense in detail.expenses)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(expense.title),
+          subtitle: Text('${expense.paidBy} paid · ${formatChipDay(expense.spentOn)}'),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(formatMoney(expense.amountCents, detail.currency)),
+              IconButton(
+                icon: const Icon(Icons.delete_outline, color: stamp),
+                onPressed: () => _act({'op': 'deleteExpense', 'id': expense.id}),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _balanceTiles(bool solo) {
+    return [
+      if (detail.debts.isEmpty)
+        Text(solo ? 'Nothing to settle.' : 'Everyone is settled.', style: const TextStyle(color: muted))
+      else
+        for (final debt in detail.debts)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(expense.title),
-            subtitle: Text('${expense.paidBy} paid · ${formatChipDay(expense.spentOn)}'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(formatMoney(expense.amountCents, detail.currency)),
-                IconButton(icon: const Icon(Icons.delete_outline, color: stamp), onPressed: () => _act({'op': 'deleteExpense', 'id': expense.id})),
-              ],
+            title: Text('${debt.fromName} pays ${debt.toName}'),
+            subtitle: const Text('Suggested from the balances'),
+            trailing: TextButton(
+              onPressed: () => _addSettlement(
+                fromUser: debt.fromUser,
+                toUser: debt.toUser,
+                amount: (debt.amountCents / 100).toStringAsFixed(2),
+              ),
+              child: Text(formatMoney(debt.amountCents, detail.currency)),
             ),
           ),
+      const SizedBox(height: 16),
+      const Text('Recorded payments', style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
+      const SizedBox(height: 8),
+      if (detail.settlements.isEmpty)
+        const Text('No payments recorded yet.', style: TextStyle(color: muted))
+      else
         for (final payment in detail.settlements)
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('${payment.fromName} paid ${payment.toName}'),
-            trailing: IconButton(icon: const Icon(Icons.delete_outline, color: stamp), onPressed: () => _act({'op': 'deleteSettlement', 'id': payment.id})),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline, color: stamp),
+              onPressed: () => _act({'op': 'deleteSettlement', 'id': payment.id}),
+            ),
           ),
-      ],
-    );
+    ];
+  }
+
+  List<Widget> _totalTiles() {
+    final total = detail.expenses.fold<int>(0, (sum, expense) => sum + expense.amountCents);
+    final byCategory = <String, int>{};
+    final paidBy = <String, int>{};
+    for (final expense in detail.expenses) {
+      final category = expense.category.isEmpty ? 'General' : expense.category;
+      byCategory[category] = (byCategory[category] ?? 0) + expense.amountCents;
+      paidBy[expense.paidBy] = (paidBy[expense.paidBy] ?? 0) + expense.amountCents;
+    }
+    final categories = byCategory.keys.toList()..sort();
+    return [
+      Text('Trip total ${formatMoney(total, detail.currency)}', style: const TextStyle(fontWeight: FontWeight.w600, color: ink)),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final code in const ['INR', 'USD', 'EUR', 'GBP', 'THB', 'SGD', 'AED', 'AUD'])
+            ChoiceChip(
+              label: Text(code),
+              selected: detail.currency == code,
+              onSelected: (_) => _act({'op': 'setCurrency', 'currency': code}),
+            ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      const Text('Who paid', style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
+      for (final entry in paidBy.entries)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(entry.key),
+          trailing: Text(formatMoney(entry.value, detail.currency)),
+        ),
+      const SizedBox(height: 8),
+      const Text('By category', style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
+      if (categories.isEmpty)
+        const Text('No expenses yet.', style: TextStyle(color: muted))
+      else
+        for (final category in categories)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(category),
+            trailing: Text(formatMoney(byCategory[category] ?? 0, detail.currency)),
+          ),
+    ];
   }
 
   Future<void> _addExpense() async {
@@ -499,11 +609,11 @@ class _TripWorkspaceState extends State<TripWorkspace> {
     });
   }
 
-  Future<void> _addSettlement() async {
+  Future<void> _addSettlement({String? fromUser, String? toUser, String amount = ''}) async {
     if (detail.people.length < 2) return;
-    final amount = TextEditingController();
-    var from = detail.people.first.userId;
-    var to = detail.people[1].userId;
+    final amountField = TextEditingController(text: amount);
+    var from = fromUser != null && fromUser.isNotEmpty ? fromUser : detail.people.first.userId;
+    var to = toUser != null && toUser.isNotEmpty ? toUser : detail.people[1].userId;
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -514,6 +624,11 @@ class _TripWorkspaceState extends State<TripWorkspace> {
           builder: (context, setLocal) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Record a payment', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: ink)),
+              ),
+              const SizedBox(height: 8),
               DropdownButton<String>(
                 value: from,
                 isExpanded: true,
@@ -523,10 +638,10 @@ class _TripWorkspaceState extends State<TripWorkspace> {
               DropdownButton<String>(
                 value: to,
                 isExpanded: true,
-                items: [for (final person in detail.people) DropdownMenuItem(value: person.userId, child: Text(person.name))],
+                items: [for (final person in detail.people) DropdownMenuItem(value: person.userId, child: Text('${person.name} got paid'))],
                 onChanged: (value) => setLocal(() => to = value ?? to),
               ),
-              TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount')),
+              TextField(controller: amountField, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount')),
               FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save payment')),
             ],
           ),
@@ -534,7 +649,7 @@ class _TripWorkspaceState extends State<TripWorkspace> {
       ),
     );
     if (saved != true) return;
-    await _act({'op': 'addSettlement', 'fromUser': from, 'toUser': to, 'amount': amount.text.trim()});
+    await _act({'op': 'addSettlement', 'fromUser': from, 'toUser': to, 'amount': amountField.text.trim()});
   }
 
   Widget _checks() {

@@ -435,7 +435,7 @@ function TripDocuments({
         onClick={(event) => {
           if (event.target === dialogRef.current) dialogRef.current?.close();
         }}
-        className="!w-[min(36rem,calc(100dvw-1.5rem))] !max-h-[calc(100dvh-1.5rem)]"
+        className="!w-[min(36rem,calc(100dvw-1.5rem))] !max-h-[calc(100dvh-1.5rem)] !overflow-visible"
       >
         <div className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm sm:p-6 dark:border-stone-800">
           <div className="flex items-start justify-between gap-3">
