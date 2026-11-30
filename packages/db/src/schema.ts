@@ -11,6 +11,8 @@ import {
 
 export const profile = pgTable("profile", {
   userId: text("user_id").primaryKey(),
+  name: text("name").notNull().default(""),
+  email: text("email").notNull().default(""),
   homeCity: text("home_city").notNull().default(""),
   bio: text("bio").notNull().default(""),
   languages: text("languages").notNull().default(""),

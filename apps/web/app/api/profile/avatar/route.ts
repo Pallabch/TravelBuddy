@@ -18,7 +18,10 @@ export async function GET() {
     return new Response(null, { status: 401 });
   }
 
-  const row = await getProfile(session.user.id);
+  const row = await getProfile(session.user.id, {
+    name: session.user.name,
+    email: session.user.email,
+  });
   if (!row.avatarKey) {
     return new Response(null, { status: 404 });
   }

@@ -28,7 +28,10 @@ async function AppBannerFromSession({ query }: { query: string }) {
     redirect("/");
   }
 
-  const profile = await getProfile(session.user.id);
+  const profile = await getProfile(session.user.id, {
+    name: session.user.name,
+    email: session.user.email,
+  });
 
   return (
     <AppBanner

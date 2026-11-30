@@ -58,12 +58,11 @@ export async function listTripPeople(tripId: string) {
     name: string;
     home_city: string;
   }>(sql`
-    SELECT m.user_id, m.role, u.name, COALESCE(p.home_city, '') AS home_city
+    SELECT m.user_id, m.role, COALESCE(p.name, '') AS name, COALESCE(p.home_city, '') AS home_city
     FROM trip_member AS m
-    JOIN neon_auth."user" AS u ON u.id::text = m.user_id
     LEFT JOIN profile AS p ON p.user_id = m.user_id
     WHERE m.trip_id = ${tripId}
-    ORDER BY CASE WHEN m.role = 'owner' THEN 0 ELSE 1 END, u.name
+    ORDER BY CASE WHEN m.role = 'owner' THEN 0 ELSE 1 END, p.name
   `);
   return result.rows.map((row) => ({
     userId: row.user_id,
@@ -101,7 +100,7 @@ export async function addTripMember(actorId: string, tripId: string, memberId: s
   }
 
   const found = await db.execute<{ id: string }>(sql`
-    SELECT id::text AS id FROM neon_auth."user" WHERE id::text = ${memberId} LIMIT 1
+    SELECT user_id AS id FROM profile WHERE user_id = ${memberId} LIMIT 1
   `);
   if (!found.rows[0]) {
     throw new Error("That person does not have an account.");
@@ -184,7 +183,7 @@ export async function listItinerary(tripId: string) {
         '{}'
       ) AS participants
     FROM trip_itinerary AS i
-    LEFT JOIN neon_auth."user" AS u ON u.id::text = i.added_by
+    LEFT JOIN profile AS u ON u.user_id = i.added_by
     WHERE i.trip_id = ${tripId}
     ORDER BY i.day, i.start_time NULLS FIRST, i.created_at
   `);
@@ -306,7 +305,7 @@ export async function listDocuments(tripId: string) {
     SELECT d.id, d.name, d.description, d.category, d.uploaded_by, u.name AS uploader_name,
       to_char(d.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS created_at
     FROM trip_document AS d
-    LEFT JOIN neon_auth."user" AS u ON u.id::text = d.uploaded_by
+    LEFT JOIN profile AS u ON u.user_id = d.uploaded_by
     WHERE d.trip_id = ${tripId}
     ORDER BY d.created_at DESC
   `);

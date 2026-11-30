@@ -1,10 +1,26 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { ProfileInput } from "@travel-buddy/validators";
 import { db } from "./client.ts";
 import { profile } from "./schema.ts";
 
-export async function getProfile(userId: string) {
-  await db.insert(profile).values({ userId }).onConflictDoNothing();
+export async function getProfile(
+  userId: string,
+  identity?: { name?: string | null; email?: string | null },
+) {
+  const name = identity?.name?.trim() ?? "";
+  const email = identity?.email?.trim() ?? "";
+  await db
+    .insert(profile)
+    .values({ userId, name, email })
+    .onConflictDoNothing();
+  if (name || email) {
+    await db.execute(sql`
+      UPDATE profile
+      SET name = ${name}, email = ${email}
+      WHERE user_id = ${userId}
+        AND (name IS DISTINCT FROM ${name} OR email IS DISTINCT FROM ${email})
+    `);
+  }
   const [row] = await db
     .select()
     .from(profile)

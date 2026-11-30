@@ -16,7 +16,7 @@ export default async function ProfilePage() {
   }
 
   const [row, documents] = await Promise.all([
-    getProfile(session.user.id),
+    getProfile(session.user.id, { name: session.user.name, email: session.user.email }),
     listPersonalDocuments(session.user.id),
   ]);
 

@@ -141,8 +141,8 @@ export async function getChecklist(userId: string, tripId: string) {
   const names: Record<string, string> = {};
   if (ids.size > 0) {
     const result = await db.execute<{ id: string; name: string }>(sql`
-      SELECT id::text AS id, name FROM neon_auth."user"
-      WHERE id::text IN (${sql.join([...ids].map((id) => sql`${id}`), sql`, `)})
+      SELECT user_id AS id, name FROM profile
+      WHERE user_id IN (${sql.join([...ids].map((id) => sql`${id}`), sql`, `)})
     `);
     for (const row of result.rows) names[row.id] = row.name;
   }

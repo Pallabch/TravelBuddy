@@ -191,12 +191,6 @@ importers:
       '@neon/auth':
         specifier: ^0.8.1
         version: 0.8.1(drizzle-kit@0.31.11)(kysely@0.29.7)(nanostores@1.5.5)(next@16.4.3(@babel/core@7.29.7(supports-color@7.2.0))(@types/node@20.19.43)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(pg@8.23.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@neon/config':
-        specifier: ^1.9.6
-        version: 1.9.6
-      '@neon/env':
-        specifier: ^1.6.6
-        version: 1.6.6
       '@next/env':
         specifier: ^16.4.3
         version: 16.4.3

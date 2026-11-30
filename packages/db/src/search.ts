@@ -35,12 +35,11 @@ export async function searchPeople(query: string) {
     name: string;
     home_city: string;
   }>(sql`
-    SELECT u.id::text AS id, u.name, COALESCE(p.home_city, '') AS home_city
-    FROM neon_auth."user" AS u
-    LEFT JOIN profile AS p ON p.user_id = u.id::text
-    WHERE u.name ILIKE ${pattern}
-       OR COALESCE(p.home_city, '') ILIKE ${pattern}
-    ORDER BY u.name
+    SELECT p.user_id AS id, p.name, p.home_city
+    FROM profile AS p
+    WHERE p.name ILIKE ${pattern}
+       OR p.home_city ILIKE ${pattern}
+    ORDER BY p.name
     LIMIT 20
   `);
 

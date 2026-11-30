@@ -13,8 +13,6 @@
     "@aws-sdk/s3-presigned-post": "^3.1160.0",
     "@aws-sdk/s3-request-presigner": "^3.1160.0",
     "@neon/auth": "^0.8.1",
-    "@neon/config": "^1.9.6",
-    "@neon/env": "^1.6.6",
     "@next/env": "^16.4.3",
     "@travel-buddy/db": "workspace:*",
     "@travel-buddy/validators": "workspace:*",
