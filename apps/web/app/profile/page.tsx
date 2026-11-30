@@ -56,6 +56,7 @@ export default async function ProfilePage() {
         documents={documents.map((document) => ({
           id: document.id,
           name: document.name,
+          description: document.description,
           category: document.category,
           createdAt: formatDay(document.createdAt.toISOString()),
         }))}

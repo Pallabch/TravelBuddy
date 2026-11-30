@@ -2,6 +2,7 @@ export { createTripInput, type CreateTripInput } from "./trip.ts";
 export { profileInput, travelStyles, type ProfileInput } from "./profile.ts";
 export {
   documentCategory,
+  documentDescription,
   documentName,
   itineraryInput,
   type ItineraryInput,

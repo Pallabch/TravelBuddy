@@ -26,10 +26,15 @@ export async function getPersonalDocument(userId: string, documentId: string) {
   return row ?? null;
 }
 
-export async function renamePersonalDocument(userId: string, documentId: string, name: string) {
+export async function renamePersonalDocument(
+  userId: string,
+  documentId: string,
+  name: string,
+  description: string,
+) {
   const [row] = await db
     .update(personalDocument)
-    .set({ name })
+    .set({ name, description })
     .where(and(eq(personalDocument.id, documentId), eq(personalDocument.userId, userId)))
     .returning({ id: personalDocument.id });
   return Boolean(row);

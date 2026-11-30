@@ -32,6 +32,7 @@ type Ticket = { id: string; name: string };
 type DocumentItem = {
   id: string;
   name: string;
+  description: string;
   category: string;
   uploadedBy: string;
   uploaderName: string | null;
@@ -40,6 +41,7 @@ type DocumentItem = {
 type PersonalDocumentItem = {
   id: string;
   name: string;
+  description: string;
   category: string;
   createdAt: string;
 };
@@ -353,6 +355,7 @@ function TripDocuments({
                         <li key={document.id} className="py-3">
                           <EditableDocument
                             name={document.name}
+                            description={document.description}
                             href={`/api/trips/${tripId}/documents/${document.id}`}
                             endpoint={`/api/trips/${tripId}/documents/${document.id}`}
                           />

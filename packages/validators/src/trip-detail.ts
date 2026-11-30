@@ -26,4 +26,9 @@ export const documentName = z
   .min(1, "Name the document.")
   .max(180, "Keep the name under 180 characters.");
 
+export const documentDescription = z
+  .string()
+  .trim()
+  .max(500, "Keep the description under 500 characters.");
+
 export type ItineraryInput = z.infer<typeof itineraryInput>;

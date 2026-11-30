@@ -297,12 +297,13 @@ export async function listDocuments(tripId: string) {
   const result = await db.execute<{
     id: string;
     name: string;
+    description: string;
     category: string;
     uploaded_by: string;
     uploader_name: string | null;
     created_at: string;
   }>(sql`
-    SELECT d.id, d.name, d.category, d.uploaded_by, u.name AS uploader_name,
+    SELECT d.id, d.name, d.description, d.category, d.uploaded_by, u.name AS uploader_name,
       to_char(d.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS created_at
     FROM trip_document AS d
     LEFT JOIN neon_auth."user" AS u ON u.id::text = d.uploaded_by
@@ -312,6 +313,7 @@ export async function listDocuments(tripId: string) {
   return result.rows.map((row) => ({
     id: row.id,
     name: row.name,
+    description: row.description,
     category: row.category,
     uploadedBy: row.uploaded_by,
     uploaderName: row.uploader_name,
@@ -342,14 +344,20 @@ export async function addDocument(
   return row;
 }
 
-export async function renameDocument(actorId: string, tripId: string, documentId: string, name: string) {
+export async function renameDocument(
+  actorId: string,
+  tripId: string,
+  documentId: string,
+  name: string,
+  description: string,
+) {
   const tripRow = await getTripForMember(actorId, tripId);
   if (!tripRow) {
     throw new Error("You are not on this trip.");
   }
   const updated = await db
     .update(tripDocument)
-    .set({ name })
+    .set({ name, description })
     .where(and(eq(tripDocument.id, documentId), eq(tripDocument.tripId, tripId)))
     .returning({ id: tripDocument.id });
   if (!updated[0]) {

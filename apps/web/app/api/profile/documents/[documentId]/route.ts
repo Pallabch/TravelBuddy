@@ -1,5 +1,5 @@
 import { deletePersonalDocument, getPersonalDocument, renamePersonalDocument } from "@travel-buddy/db";
-import { documentName } from "@travel-buddy/validators";
+import { documentDescription, documentName } from "@travel-buddy/validators";
 import { auth } from "@/lib/auth/server";
 import { files } from "@/lib/storage";
 
@@ -48,12 +48,19 @@ export async function PATCH(
   if (!uuidPattern.test(documentId)) {
     return Response.json({ error: "That document was not found." }, { status: 404 });
   }
-  const body = (await request.json().catch(() => null)) as { name?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { name?: unknown; description?: unknown } | null;
   const name = documentName.safeParse(body?.name ?? "");
   if (!name.success) {
     return Response.json({ error: name.error.issues[0]?.message ?? "Name the document." }, { status: 400 });
   }
-  const renamed = await renamePersonalDocument(session.user.id, documentId, name.data);
+  const description = documentDescription.safeParse(body?.description ?? "");
+  if (!description.success) {
+    return Response.json(
+      { error: description.error.issues[0]?.message ?? "Shorten the description." },
+      { status: 400 },
+    );
+  }
+  const renamed = await renamePersonalDocument(session.user.id, documentId, name.data, description.data);
   if (!renamed) {
     return Response.json({ error: "That document was not found." }, { status: 404 });
   }

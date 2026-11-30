@@ -77,6 +77,7 @@ export const tripDocument = pgTable("trip_document", {
     .notNull()
     .references(() => trip.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  description: text("description").notNull().default(""),
   category: text("category").notNull().default("Other"),
   objectKey: text("object_key").notNull(),
   contentType: text("content_type").notNull(),
@@ -88,6 +89,7 @@ export const personalDocument = pgTable("personal_document", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: text("user_id").notNull(),
   name: text("name").notNull(),
+  description: text("description").notNull().default(""),
   category: text("category").notNull(),
   objectKey: text("object_key").notNull(),
   contentType: text("content_type").notNull(),

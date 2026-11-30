@@ -17,7 +17,13 @@ const suggestions = [
 const button =
   "whitespace-nowrap rounded-lg bg-stamp px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-stamp-strong disabled:opacity-60 dark:text-stone-950";
 
-type PersonalDocument = { id: string; name: string; category: string; createdAt: string };
+type PersonalDocument = {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  createdAt: string;
+};
 
 export function PersonalDocuments({
   documents,
@@ -60,6 +66,7 @@ export function PersonalDocuments({
             <li key={document.id} className="py-3">
               <EditableDocument
                 name={document.name}
+                description={document.description}
                 href={`/api/profile/documents/${document.id}`}
                 endpoint={`/api/profile/documents/${document.id}`}
               />

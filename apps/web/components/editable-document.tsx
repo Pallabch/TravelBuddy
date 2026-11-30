@@ -6,11 +6,23 @@ import { useId, useState, useTransition } from "react";
 const field =
   "min-w-0 flex-1 rounded-lg border border-stone-300 bg-transparent px-3 py-1.5 text-sm outline-none focus:border-stone-900 dark:border-stone-700 dark:focus:border-stone-100";
 
-export function EditableDocument({ name, href, endpoint }: { name: string; href: string; endpoint: string }) {
+export function EditableDocument({
+  name,
+  description,
+  href,
+  endpoint,
+}: {
+  name: string;
+  description: string;
+  href: string;
+  endpoint: string;
+}) {
   const router = useRouter();
   const fieldId = useId();
+  const noteId = useId();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
+  const [note, setNote] = useState(description);
   const [error, setError] = useState<string | null>(null);
   const [saving, startSave] = useTransition();
   const [deleting, startDelete] = useTransition();
@@ -22,11 +34,11 @@ export function EditableDocument({ name, href, endpoint }: { name: string; href:
       const response = await fetch(endpoint, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: next }),
+        body: JSON.stringify({ name: next, description: note.trim() }),
       });
       const payload = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) {
-        setError(payload?.error ?? "Could not rename it.");
+        setError(payload?.error ?? "Could not save it.");
         return;
       }
       setError(null);
@@ -40,7 +52,7 @@ export function EditableDocument({ name, href, endpoint }: { name: string; href:
     <div className="flex min-w-0 items-start justify-between gap-2">
       {editing ? (
         <form
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
+          className="grid min-w-0 flex-1 gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             save();
@@ -58,34 +70,54 @@ export function EditableDocument({ name, href, endpoint }: { name: string; href:
             onChange={(event) => setDraft(event.target.value)}
             className={field}
           />
-          <button
-            type="submit"
-            disabled={saving || draft.trim().length === 0}
-            className="rounded-lg bg-stamp px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-stamp-strong disabled:opacity-60 dark:text-stone-950"
-          >
-            {saving ? "Saving" : "Save"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setDraft(name);
-              setError(null);
-              setEditing(false);
-            }}
-            className="text-sm text-stone-500"
-          >
-            Cancel
-          </button>
+          <label className="sr-only" htmlFor={noteId}>
+            Description
+          </label>
+          <textarea
+            id={noteId}
+            value={note}
+            maxLength={500}
+            rows={2}
+            placeholder="What this file is for"
+            onChange={(event) => setNote(event.target.value)}
+            className={`${field} resize-y`}
+          />
+          <span className="flex items-center gap-2">
+            <button
+              type="submit"
+              disabled={saving || draft.trim().length === 0}
+              className="rounded-lg bg-stamp px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-stamp-strong disabled:opacity-60 dark:text-stone-950"
+            >
+              {saving ? "Saving" : "Save"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(name);
+                setNote(description);
+                setError(null);
+                setEditing(false);
+              }}
+              className="text-sm text-stone-500"
+            >
+              Cancel
+            </button>
+          </span>
         </form>
       ) : (
-        <a
-          href={href}
-          target="_blank"
-          rel="noreferrer"
-          className="min-w-0 truncate text-sm font-medium underline decoration-stone-300 underline-offset-4"
-        >
-          {name}
-        </a>
+        <span className="min-w-0">
+          <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            className="block min-w-0 truncate text-sm font-medium underline decoration-stone-300 underline-offset-4"
+          >
+            {name}
+          </a>
+          {description ? (
+            <p className="mt-1 whitespace-pre-wrap text-sm text-stone-600 dark:text-stone-400">{description}</p>
+          ) : null}
+        </span>
       )}
       <span className="flex shrink-0 items-center">
         {editing ? null : (
@@ -93,11 +125,12 @@ export function EditableDocument({ name, href, endpoint }: { name: string; href:
             type="button"
             onClick={() => {
               setDraft(name);
+              setNote(description);
               setEditing(true);
             }}
             className="rounded-lg px-2 py-1 text-sm text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
           >
-            Rename
+            {description ? "Edit" : "Add description"}
           </button>
         )}
         <Remove
